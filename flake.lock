@@ -17,13 +17,20 @@
       }
     },
     "peerquet": {
-      "flake": false,
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "rust-overlay"
+        ]
+      },
       "locked": {
-        "lastModified": 1798588560,
-        "narHash": "sha256-HtjyKyo16F3OstzCoqVQ3jtc/SV40Rz8cmgZ+u58bt4=",
+        "lastModified": 1798665013,
+        "narHash": "sha256-rkJBmwHuEu1lSDQYW4VcA+dtQXU5hzFgN/gmfUwSjZA=",
         "owner": "MatrixManAtYrService",
         "repo": "peerquet",
-        "rev": "200e7c77b2ff7ef993322f8e6b55af5830fc86cb",
+        "rev": "9eef15377e5f828fc763cc88ce552b7c8f0fb999",
         "type": "github"
       },
       "original": {

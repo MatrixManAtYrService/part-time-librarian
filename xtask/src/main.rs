@@ -55,7 +55,7 @@ fn copy_all(from: &Path, to: &Path) -> Result<()> {
 }
 
 /// The wasm module and its JS glue in dist/pkg/, the page beside them, and
-/// peerquet's pane (the map of the snapshot's blocks) with it.
+/// peerquet-ui's scripts in dist/peerquet-ui/.
 fn dist() -> Result<()> {
     cargo(&[
         "build",
@@ -74,8 +74,18 @@ fn dist() -> Result<()> {
         .out_name("ptl")
         .generate(dist.join("pkg"))?;
     copy_all(&root().join("web"), &dist)?;
-    let pane = peerquet().join("web/pane.js");
-    std::fs::copy(&pane, dist.join("pane.js")).with_context(|| format!("{}", pane.display()))?;
+    // peerquet's ui/ scripts, built: from PEERQUET_UI if it is set (a Nix
+    // build's output), else from the checkout beside this one.
+    let ui = std::env::var_os("PEERQUET_UI")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root().join("../peerquet/ui/dist"));
+    if !ui.join("index.js").exists() {
+        bail!(
+            "{} has no built peerquet-ui: run `tsc` in ../peerquet/ui, or set PEERQUET_UI",
+            ui.display()
+        );
+    }
+    copy_all(&ui, &dist.join("peerquet-ui"))?;
     let size = std::fs::metadata(dist.join("pkg/ptl_bg.wasm"))?.len();
     println!(
         "dist/ ready; the wasm module is {:.1} MB",

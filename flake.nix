@@ -5,15 +5,17 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
-    # Only its source is used: Cargo reads it as ../peerquet, where a
-    # checkout sits when developing. To build against that checkout, with
-    # whatever it has uncommitted:
+    # Two things come from it. Its source: Cargo reads it as ../peerquet,
+    # where a checkout sits when developing. And its ui/ scripts, built
+    # (packages.<system>.ui-js), which the page loads. To build against that
+    # checkout, with whatever it has uncommitted:
     #   nix build --override-input peerquet git+file://$PWD/../peerquet
     peerquet = {
       # The branch with what the page needs; back to the default branch once
       # that is merged.
       url = "github:MatrixManAtYrService/peerquet/libtorrent-interop";
-      flake = false;
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.rust-overlay.follows = "rust-overlay";
     };
   };
 
@@ -44,13 +46,18 @@
       packages = forAllSystems (pkgs:
         let
           rustPlatform = pkgs.makeRustPlatform { cargo = toolchain pkgs; rustc = toolchain pkgs; };
+          # Where `cargo xtask dist` takes peerquet's ui/ scripts from when
+          # PEERQUET_UI names it. The Pages workflow builds this too.
+          peerquet-ui = peerquet.packages.${pkgs.stdenv.hostPlatform.system}.ui-js;
         in
         {
+          inherit peerquet-ui;
           default = rustPlatform.buildRustPackage ({
             pname = "part-time-librarian";
             version = "0.1.0";
             src = self;
             cargoLock.lockFile = ./Cargo.lock;
+            PEERQUET_UI = peerquet-ui;
             # Beside the source, where Cargo.toml's paths point.
             postUnpack = ''
               cp -r ${peerquet} peerquet

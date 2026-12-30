@@ -3,21 +3,20 @@
 // and off; and keeps the edits made here as one more layer, to be saved as
 // a patch file or published from this tab.
 //
-// Every session starts with peers off: the tab reads over HTTP and its
-// own storage, and neither asks anything of other readers nor serves them.
-// The switch at the top turns that on, and should be turned off again
-// before the tab is closed (the page also says goodbye as it closes).
+// What any page over peerquet needs is peerquet-ui's, in the strip across
+// the top: reading the link, opening the index, the peers switch (off when
+// a session starts), and the views of the swarm. What is here is the
+// library: its descriptor, its layers, searching and editing.
 //
-// For trying things out, in the query string:
+// For trying things out, in the query string (peerquet-ui reads them):
 //   ?peers=on     start with peers on
 //   ?peers=only   start with peers on, and read from them alone (no HTTP)
 //   ?cache=off    keep what is read in memory only
-//   ?pane=shut    start with the map of the snapshot folded away
 
 import init, { Engine, Library, readPointer } from './pkg/ptl.js';
-import { attachPane } from './pane.js';
+import './peerquet-ui/index.js';
 import { label, missing, renderItem } from './modules/index.js';
-import { inherit, layersOf, pasted, readLink, writeLink } from './share.js';
+import { inherit, layersOf } from './share.js';
 
 const PAGE = 30;
 const BLOCK = 16384;
@@ -25,7 +24,6 @@ const BLOCK = 16384;
 const LAYER_WAIT = 20000;
 const PENDING = 'pending';
 const $ = id => document.getElementById(id);
-const params = new URLSearchParams(location.search);
 
 const size = bytes => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`);
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -37,85 +35,39 @@ function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-// With no usable library in the link: ask for one.
-function ask(problem = '') {
-  $('about').textContent = 'Browse, edit and share an index served by the people reading it.';
-  $('index').hidden = true;
-  $('opener').hidden = false;
-  $('problem').textContent = problem;
-  const open = () => {
-    const link = pasted($('pasted').value);
-    if (!link) return void ($('problem').textContent = "That is neither a library's JSON nor a link to one.");
-    // Out of the query string, if that is where the last one was.
-    const query = new URLSearchParams(location.search);
-    query.delete('library');
-    const search = query.size ? `?${query}` : '';
-    const moving = search !== location.search;
-    location.href = `${location.pathname}${search}${writeLink(link)}`;
-    // A change to the fragment alone doesn't load the page again.
-    if (!moving) location.reload();
-  };
-  $('open').onclick = open;
-  $('chosen').onchange = async () => {
-    const [file] = $('chosen').files;
-    if (file) $('pasted').value = await file.text();
-  };
-}
-
 async function start() {
   await init({ module_or_path: new URL('./pkg/ptl_bg.wasm', import.meta.url) });
-  const link = readLink(location.hash, location.search);
-  if (!link.library) {
-    const named = location.hash.length > 1 || params.has('library');
-    return ask(named ? 'This link has no library in it that can be read.' : '');
+  const ui = $('swarm');
+  const opened = await ui.start({
+    wasm: { Engine, readPointer },
+    key: 'library',
+    cache: 'ptl',
+    noun: 'library',
+    // The index's own pointer is the object without what the page adds to it.
+    pointerOf: ({ layers: _, template: __, ...pointer }) => pointer,
+  });
+  if (!opened) {
+    $('about').textContent = 'Browse, edit and share an index served by the people reading it.';
+    return;
   }
-  // The index's own pointer is the object without what the page adds to it.
-  const { layers: _, template, ...base } = link.library;
-
-  // A pointer says which snapshot, and where to look for it. Addresses in
-  // it may be relative to this page; a tracker's is ws(s).
-  let sharing = ['on', 'only'].includes(params.get('peers'));
-  const http = params.get('peers') !== 'only';
-  const absolute = address => new URL(address, location.href).href;
-  const optionsFor = pointer => {
-    const options = {
-      id: pointer.id,
-      iceServers: pointer.stun.length ? [{ urls: pointer.stun }] : [],
-      cache: params.get('cache') === 'off' ? false : 'ptl',
-      trackers: pointer.trackers.map(t => absolute(t).replace(/^http/, 'ws')),
-      // Whether to join the swarm now. Engine.connect() joins it later.
-      peers: sharing,
-    };
-    if (http) options.bases = pointer.bases.map(absolute);
-    return options;
+  const { session } = opened;
+  const { engine, pointer } = session;
+  const { layers: _, template, ...base } = opened.params;
+  const link = {
+    library: opened.params,
+    q: opened.rest.q ?? '',
+    off: (opened.rest.off ?? '').split(',').filter(Boolean),
   };
-  let pointer;
-  try { pointer = JSON.parse(readPointer(JSON.stringify(base))); }
-  catch (e) { return ask(`This library's pointer can't be read: ${e.message}`); }
-  const options = optionsFor(pointer);
-  $('about').textContent = options.bases?.length ? 'Opening the index…' : 'Waiting for a peer that has this index…';
 
-  let engine, library, descriptor;
+  let library, descriptor;
   try {
-    engine = await Engine.open(options);
     library = new Library(engine);
     descriptor = JSON.parse(await library.open());
   } catch (e) {
-    if (!/peers are off/.test(e.message)) return ask(`This index can't be opened: ${e.message}`);
-    // Nothing serves it over HTTP and this browser has no copy: it is the
-    // reader's to decide whether to go to peers for it.
-    const on = el('button', { class: 'main' }, 'Turn peers on and open it');
-    on.onclick = () => { params.set('peers', 'on'); location.search = `?${params}`; };
-    $('about').replaceChildren('This index can only be had from other readers. They will see your IP address, and you will serve them what you read. ', on);
+    $('about').textContent = `This index can't be read: ${e.message}`;
+    $('about').classList.add('bad');
     return;
   }
-
-  // The map of the snapshot's blocks, at the right edge; the page makes
-  // room for it at whatever width it is.
-  const pane = attachPane(engine, { open: params.get('pane') !== 'shut' && innerWidth >= 900 });
-  new ResizeObserver(() => {
-    document.body.style.setProperty('--pane', `${pane.element.offsetWidth}px`);
-  }).observe(pane.element);
 
   document.title = `${descriptor.title} · part-time librarian`;
   $('title').textContent = descriptor.title;
@@ -131,22 +83,17 @@ async function start() {
   about();
   setInterval(about, 1000);
 
-  // The switch: whether this tab is in the swarm, for the index and for
-  // every layer it has open.
-  const engines = () => [engine, ...linked.map(layer => layer.engine).filter(Boolean)];
-  function share(on) {
+  // The switch is peerquet-ui's, and governs every snapshot the session
+  // holds. When peers come on, layers that waited on them can be fetched.
+  let sharing = session.sharing;
+  session.onShare(on => {
     sharing = on;
-    for (const each of engines()) { if (on) each.connect(); else each.disconnect(); }
-    $('peers').checked = on;
-    $('peers-note').textContent = on
-      ? 'Peers are on: this tab reads from other readers and serves them what it holds. Turn this off before closing the tab, so that nobody is left waiting on you.'
-      : 'Peers are off: this tab reads over HTTP and serves nobody. Turning them on lets you read from other readers and serve them; they will see your IP address.';
     showLayers();
     if (on) {
       for (const layer of linked) if (layer.state === 'off') layer.state = 'waiting';
       loadLinked();
     }
-  }
+  });
 
   // What the page reads on a search's behalf.
   let read = { bytes: 0, requests: 0 };
@@ -182,11 +129,7 @@ async function start() {
   const said = text => { $('said').textContent = text; };
 
   const syncLink = () => {
-    // The link is kept in the fragment, wherever it was to begin with.
-    const query = new URLSearchParams(location.search);
-    query.delete('library');
-    const link = writeLink({ library: current(), q: $('q').value.trim(), off: [...off] });
-    history.replaceState(null, '', `${location.pathname}${query.size ? `?${query}` : ''}${link}`);
+    ui.update(current(), { q: $('q').value.trim(), off: [...off].join(',') });
   };
 
   // What the library numbers the layers after the base: the snapshot's
@@ -328,8 +271,8 @@ async function start() {
     });
     box.append(el('div', { class: 'mark' }, ']'));
     $('pending').hidden = !ops.length;
-    $('publish').disabled = !sharing || !options.trackers.length;
-    $('publish').title = !options.trackers.length
+    $('publish').disabled = !sharing || !pointer.trackers.length;
+    $('publish').title = !pointer.trackers.length
       ? 'This index names no tracker, so there is nowhere for readers to find a layer'
       : sharing ? 'Seed these edits from this tab as a layer, and add it to the link'
       : 'Turn peers on to publish: a layer is served from this tab';
@@ -346,7 +289,7 @@ async function start() {
       try {
         const late = new Promise((_, no) => setTimeout(() => no(new Error('no peer')), LAYER_WAIT));
         late.catch(() => {});
-        layer.engine = await Promise.race([Engine.open(optionsFor(JSON.parse(readPointer(JSON.stringify(inherit(base, layer.named)))))), late]);
+        layer.engine = await Promise.race([session.also(`layer ${layer.id.slice(0, 8)}…`, inherit(base, layer.named)), late]);
         const rows = await Promise.race([layer.engine.read('rows.parquet'), late]);
         try { layer.about = aboutOf(JSON.parse(new TextDecoder().decode(await layer.engine.read('layer.json')))); } catch {}
         layer.items = library.addLayer(rows);
@@ -376,10 +319,10 @@ async function start() {
         created: new Date().toISOString(),
       });
       const told = { ptl_layer: 1, ...about, base: pointer.id, items: library.pendingCount() };
-      const seeder = await Engine.publish(
-        { name: about.title || 'layer', trackers: options.trackers, iceServers: options.iceServers, cache: options.cache, peers: sharing },
-        [['layer.json', new TextEncoder().encode(JSON.stringify(told, null, 2) + '\n')], ['rows.parquet', rows]],
-      );
+      const seeder = await session.publish(`layer ${about.title || 'unnamed'}`, [
+        ['layer.json', new TextEncoder().encode(JSON.stringify(told, null, 2) + '\n')],
+        ['rows.parquet', rows],
+      ]);
       // Only what is the layer's own: the rest it has from the index.
       const named = { id: seeder.id(), seq: Math.floor(Date.now() / 1000), name: about.title || 'layer' };
       const items = library.addLayer(rows);
@@ -432,9 +375,6 @@ async function start() {
     typing = setTimeout(search, 120);
   };
   $('more').onclick = () => { limit += PAGE; search(); };
-  $('peers').onchange = () => share($('peers').checked);
-  // Closing the tab without turning peers off: say goodbye all the same.
-  addEventListener('pagehide', () => { if (sharing) share(false); });
   $('publish').onclick = publish;
   $('save').onclick = save;
   $('discard').onclick = () => {
@@ -446,42 +386,18 @@ async function start() {
     showLayers();
     search();
   };
-  $('share').onclick = async () => {
-    syncLink();
-    try {
-      await navigator.clipboard.writeText(location.href);
-      $('share').textContent = 'Copied';
-    } catch { $('share').textContent = 'Copy it from the address bar'; }
-    setTimeout(() => { $('share').textContent = 'Copy link'; }, 2000);
-  };
-  $('share-json').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(current(), null, 2));
-      $('share-json').textContent = 'Copied';
-    } catch { $('share-json').textContent = "The clipboard can't be written"; }
-    setTimeout(() => { $('share-json').textContent = 'Copy JSON'; }, 2000);
-  };
-  // Back to the empty page, to paste another library.
-  $('clear').onclick = () => {
-    const query = new URLSearchParams(location.search);
-    query.delete('library');
-    location.href = `${location.pathname}${query.size ? `?${query}` : ''}#`;
-    location.reload();
-  };
-  // A different link pasted into this tab.
+  // A different search pasted into this tab's address. (A different library
+  // loads the page again: peerquet-ui sees to that.)
   addEventListener('hashchange', () => {
-    const now = readLink(location.hash, location.search);
-    if (JSON.stringify(now.library) !== JSON.stringify(current())) return location.reload();
-    if (now.q !== $('q').value.trim()) page.search(now.q);
+    const q = new URLSearchParams(location.hash.slice(1)).get('q') ?? '';
+    if (q !== $('q').value.trim()) page.search(q);
   });
 
-  $('opener').hidden = true;
   $('index').hidden = false;
-  $('sharing').hidden = false;
-  share(sharing);
+  showLayers();
   $('q').value = link.q;
   $('q').focus();
-  Object.assign(window, { engine, library, descriptor, pane, linked, share, current });
+  Object.assign(window, { engine, library, descriptor, session, ui, linked, current });
   await search();
   window.ready = true;
   await loadLinked();

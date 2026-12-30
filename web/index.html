@@ -15,8 +15,7 @@
     --accent: #5aa5f2; --accent-ink: #10202f; --bad: #f2867f;
   } }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--surface); color: var(--ink); font: 15px/1.45 system-ui, sans-serif;
-    padding-right: var(--pane, 0px); }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
   .page { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 6rem; }
   h1 { font-size: 1.35rem; margin: 0; }
   h2 { font-size: 1rem; margin: 0 0 .5rem; }
@@ -29,14 +28,6 @@
   button:hover { border-color: var(--ink-2); }
   button.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-  #sharing { display: flex; gap: .5rem; align-items: baseline; margin-top: .4rem; cursor: pointer; }
-  #sharing input { accent-color: var(--accent); flex: none; }
-  #about button { margin-left: .25rem; }
-  #opener { margin-top: 1.5rem; padding: 1rem; border: 1px solid var(--line); border-radius: 8px; }
-  #opener textarea { width: 100%; height: 7rem; margin: .5rem 0; padding: .5rem; background: var(--surface);
-    border: 1px solid var(--line); border-radius: 6px; font: 12px/1.4 ui-monospace, monospace; }
-  #opener .row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
 
   #layers { margin: 1.25rem 0 1rem; padding: .6rem .75rem; background: var(--raised); border-radius: 8px;
     font: 12.5px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; white-space: nowrap; }
@@ -70,29 +61,18 @@
   .item dt { color: var(--ink-2); }
   .item dd { margin: 0; overflow-wrap: anywhere; }
 
-  #player { position: fixed; left: 1rem; bottom: 1rem; max-width: min(28rem, calc(100vw - 2rem - var(--pane, 0px)));
+  #player { position: fixed; left: 1rem; bottom: 1rem; max-width: min(28rem, calc(100vw - 2rem));
     display: flex; gap: .6rem; align-items: center; padding: .5rem .75rem; background: var(--raised);
     border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px #0003; z-index: 2; }
   #player span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   [hidden] { display: none !important; }
 </style>
+<peerquet-ui id="swarm" layout="tabs"></peerquet-ui>
 <div class="page">
   <header>
     <h1 id="title">part-time librarian</h1>
     <p id="about" class="quiet">Loading…</p>
-    <label id="sharing" class="quiet" hidden><input id="peers" type="checkbox" role="switch"> <span id="peers-note"></span></label>
   </header>
-
-  <section id="opener" hidden>
-    <h2>Open an index</h2>
-    <p class="quiet">Paste a link to a library, or its JSON. Nothing you paste leaves this browser.</p>
-    <textarea id="pasted" spellcheck="false" aria-label="A link or a library's JSON"></textarea>
-    <div class="row">
-      <button id="open" class="main">Open</button>
-      <label class="quiet">or choose its JSON file <input id="chosen" type="file" accept=".json,application/json"></label>
-    </div>
-    <p id="problem" class="bad" role="alert"></p>
-  </section>
 
   <main id="index" hidden>
     <div id="layers" aria-label="The index's layers"></div>
@@ -106,9 +86,6 @@
     <p id="said" class="quiet" role="status"></p>
     <div class="search">
       <input id="q" type="search" placeholder="Search" autocomplete="off" aria-label="Search">
-      <button id="share" title="Copy a link to this library, with this search and these layers">Copy link</button>
-      <button id="share-json" title="Copy this library's JSON: paste it into this page to open the same library">Copy JSON</button>
-      <button id="clear" title="Close this library, to paste another. Edits you haven't published are kept in this browser; layers this tab is seeding stop being seeded">Clear</button>
     </div>
     <p id="status" class="quiet" role="status"></p>
     <ol id="results"></ol>

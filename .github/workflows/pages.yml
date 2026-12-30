@@ -26,6 +26,8 @@ jobs:
       # to compile peerquet again until flake.lock names another commit.
       - name: peerquet, at the commit flake.lock names
         run: ln -s "$(nix flake archive --json | jq -r .inputs.peerquet.path)" ../peerquet
+      - name: peerquet's ui/ scripts, built, from the same commit
+        run: echo "PEERQUET_UI=$(nix build --no-link --print-out-paths .#peerquet-ui)" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: |
