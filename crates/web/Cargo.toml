@@ -1,0 +1,18 @@
+[package]
+name = "ptl-web"
+description = "The browser build: peerquet's engine and the index code in one wasm module"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ptl-core.workspace = true
+peerquet-web.workspace = true
+datafusion.workspace = true
+object_store.workspace = true
+serde_json.workspace = true
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"

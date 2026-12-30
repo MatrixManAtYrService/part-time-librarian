@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/cli", "crates/web", "xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+ptl-core = { path = "crates/core" }
+# peerquet is developed beside this repository for now.
+peerquet-core = { path = "../peerquet/crates/core" }
+peerquet-store = { path = "../peerquet/crates/store" }
+peerquet-web = { path = "../peerquet/crates/web" }
+anyhow = "1"
+bytes = "1"
+# The same build of DataFusion and Parquet as peerquet, so both end up in
+# one wasm module.
+datafusion = { version = "56.1", default-features = false, features = ["parquet", "sql", "datetime_expressions", "string_expressions", "nested_expressions"] }
+parquet = { version = "60", default-features = false, features = ["zstd", "snap", "lz4"] }
+futures = "0.3"
+object_store = { version = "0.14", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,11 @@
+[package]
+name = "xtask"
+description = "The dev commands: cargo xtask <name>"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+wasm-bindgen-cli-support = "0.2"
