@@ -10,7 +10,9 @@
     # whatever it has uncommitted:
     #   nix build --override-input peerquet git+file://$PWD/../peerquet
     peerquet = {
-      url = "git+ssh://git@github.com/MatrixManAtYrService/peerquet.git";
+      # The branch with what the page needs; back to the default branch once
+      # that is merged.
+      url = "github:MatrixManAtYrService/peerquet/libtorrent-interop";
       flake = false;
     };
   };

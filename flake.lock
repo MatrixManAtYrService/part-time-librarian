@@ -19,17 +19,18 @@
     "peerquet": {
       "flake": false,
       "locked": {
-        "lastModified": 1798521927,
-        "narHash": "sha256-UDloFmPf7jtMIzD4gHBY6SiLatmbndQw2siVlhTSo5Q=",
-        "ref": "refs/heads/main",
-        "rev": "42fb48c0729f683e98c129ad27e0054981c11218",
-        "revCount": 2,
-        "type": "git",
-        "url": "ssh://git@github.com/MatrixManAtYrService/peerquet.git"
+        "lastModified": 1798588560,
+        "narHash": "sha256-HtjyKyo16F3OstzCoqVQ3jtc/SV40Rz8cmgZ+u58bt4=",
+        "owner": "MatrixManAtYrService",
+        "repo": "peerquet",
+        "rev": "200e7c77b2ff7ef993322f8e6b55af5830fc86cb",
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "ssh://git@github.com/MatrixManAtYrService/peerquet.git"
+        "owner": "MatrixManAtYrService",
+        "ref": "libtorrent-interop",
+        "repo": "peerquet",
+        "type": "github"
       }
     },
     "root": {
