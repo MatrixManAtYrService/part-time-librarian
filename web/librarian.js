@@ -17,7 +17,7 @@
 import init, { Engine, Library, readPointer } from './pkg/ptl.js';
 import { attachPane } from './pane.js';
 import { label, missing, renderItem } from './modules/index.js';
-import { layersOf, pasted, readLink, writeLink } from './share.js';
+import { inherit, layersOf, pasted, readLink, writeLink } from './share.js';
 
 const PAGE = 30;
 const BLOCK = 16384;
@@ -157,7 +157,7 @@ async function start() {
   // pointer; `state` is 'waiting' until a peer has supplied it, then 'on';
   // 'lost' if none did in time.
   const linked = layersOf(link.library).map(named => {
-    try { return { named, id: JSON.parse(readPointer(JSON.stringify(named))).id, state: 'waiting' }; }
+    try { return { named, id: JSON.parse(readPointer(JSON.stringify(inherit(base, named)))).id, state: 'waiting' }; }
     catch { return { named, id: null, state: 'lost' }; }
   });
   // The library as it now stands: what a link or its JSON carries.
@@ -267,6 +267,18 @@ async function start() {
     window.result = { text, hits, ms, read: { ...read }, more };
   }
 
+  // What each linked layer's own swarm is doing, beside its line: a layer is
+  // a snapshot of its own, with its own peers, apart from the index's.
+  let swarms = [];
+  setInterval(() => {
+    for (const [note, layer] of swarms) {
+      const s = JSON.parse(layer.stats());
+      note.textContent = s.link
+        ? `  // ${count(s.peers, 'peer')} on this layer, ${count(s.served, 'block')} served to them`
+        : '  // not in this layer\'s swarm: peers are off';
+    }
+  }, 1000);
+
   // The layers, as JSON: one to a line, each with a box that takes it out
   // of the index or puts it back.
   function showLayers() {
@@ -283,12 +295,14 @@ async function start() {
       ...descriptor.layers.map((layer, n) => ({ id: layer.id, fields: layer, base: n === 0 })),
       ...linked.map(layer => ({
         id: layer.id,
+        engine: layer.engine,
         fields: { layer: layer.id ? `${layer.id.slice(0, 12)}…` : 'unreadable', ...layer.about, items: layer.items },
         note: { waiting: 'waiting for a peer that has it…', lost: 'no peer has it right now', off: 'only peers have it: turn peers on' }[layer.state],
       })),
       ...(ops.length ? [{ id: PENDING, fields: { pending: true, edits: ops.length, items: library.pendingCount() } }] : []),
     ];
     const box = $('layers');
+    swarms = [];
     box.replaceChildren(el('div', { class: 'mark' }, '"layers": ['));
     lines.forEach((layer, n) => {
       const check = el('input', { type: 'checkbox' });
@@ -298,6 +312,11 @@ async function start() {
       if (layer.note) check.disabled = true;
       const row = el('label', {}, check, json(layer.fields), n < lines.length - 1 ? ',' : '');
       if (layer.note) row.append(el('span', { class: 'mark' }, `  // ${layer.note}`));
+      if (layer.engine && !layer.note) {
+        const note = el('span', { class: 'mark' });
+        row.append(note);
+        swarms.push([note, layer.engine]);
+      }
       row.classList.toggle('off', !check.checked);
       check.onchange = async () => {
         if (check.checked) off.delete(layer.id); else off.add(layer.id);
@@ -327,7 +346,7 @@ async function start() {
       try {
         const late = new Promise((_, no) => setTimeout(() => no(new Error('no peer')), LAYER_WAIT));
         late.catch(() => {});
-        layer.engine = await Promise.race([Engine.open(optionsFor(JSON.parse(readPointer(JSON.stringify(layer.named))))), late]);
+        layer.engine = await Promise.race([Engine.open(optionsFor(JSON.parse(readPointer(JSON.stringify(inherit(base, layer.named)))))), late]);
         const rows = await Promise.race([layer.engine.read('rows.parquet'), late]);
         try { layer.about = aboutOf(JSON.parse(new TextDecoder().decode(await layer.engine.read('layer.json')))); } catch {}
         layer.items = library.addLayer(rows);
@@ -361,15 +380,8 @@ async function start() {
         { name: about.title || 'layer', trackers: options.trackers, iceServers: options.iceServers, cache: options.cache, peers: sharing },
         [['layer.json', new TextEncoder().encode(JSON.stringify(told, null, 2) + '\n')], ['rows.parquet', rows]],
       );
-      const named = {
-        peerquet: 1,
-        id: seeder.id(),
-        seq: Math.floor(Date.now() / 1000),
-        name: about.title || 'layer',
-        trackers: pointer.trackers,
-        bases: [],
-        ...(pointer.stun.length ? { stun: pointer.stun } : {}),
-      };
+      // Only what is the layer's own: the rest it has from the index.
+      const named = { id: seeder.id(), seq: Math.floor(Date.now() / 1000), name: about.title || 'layer' };
       const items = library.addLayer(rows);
       library.discard();
       ops = [];
@@ -448,6 +460,13 @@ async function start() {
       $('share-json').textContent = 'Copied';
     } catch { $('share-json').textContent = "The clipboard can't be written"; }
     setTimeout(() => { $('share-json').textContent = 'Copy JSON'; }, 2000);
+  };
+  // Back to the empty page, to paste another library.
+  $('clear').onclick = () => {
+    const query = new URLSearchParams(location.search);
+    query.delete('library');
+    location.href = `${location.pathname}${query.size ? `?${query}` : ''}#`;
+    location.reload();
   };
   // A different link pasted into this tab.
   addEventListener('hashchange', () => {
