@@ -11,9 +11,7 @@
     # checkout, with whatever it has uncommitted:
     #   nix build --override-input peerquet git+file://$PWD/../peerquet
     peerquet = {
-      # The branch with what the page needs; back to the default branch once
-      # that is merged.
-      url = "github:MatrixManAtYrService/peerquet/libtorrent-interop";
+      url = "github:MatrixManAtYrService/peerquet";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rust-overlay.follows = "rust-overlay";
     };

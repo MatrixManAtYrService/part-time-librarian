@@ -26,16 +26,15 @@
         ]
       },
       "locked": {
-        "lastModified": 1798665013,
-        "narHash": "sha256-rkJBmwHuEu1lSDQYW4VcA+dtQXU5hzFgN/gmfUwSjZA=",
+        "lastModified": 1798675620,
+        "narHash": "sha256-ElqNAsq3QYIM0t2Q7PW8GEgl2575XvY54AmRc8gSb5M=",
         "owner": "MatrixManAtYrService",
         "repo": "peerquet",
-        "rev": "9eef15377e5f828fc763cc88ce552b7c8f0fb999",
+        "rev": "72b8a26c264c9bee032c0201bd2b31f45b23bc7a",
         "type": "github"
       },
       "original": {
         "owner": "MatrixManAtYrService",
-        "ref": "libtorrent-interop",
         "repo": "peerquet",
         "type": "github"
       }
